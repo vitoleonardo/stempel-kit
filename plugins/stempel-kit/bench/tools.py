@@ -4,13 +4,17 @@
   tools.py apply <jsonl> <id> <root>         apply one entry's replacements (each old text must occur exactly once)
   tools.py usage <stream-json log>           print: cost_usd tokens_in tokens_out turns duration_s result_tail
   tools.py vitest <json report>              print: total failed
+  tools.py static <root>                     print: lint knip dup_lines semgrep (semgrep -1 when not installed)
   tools.py report <results.tsv> <out dir>    write bench.md and bench.svg
 """
 
 import json
 import pathlib
+import shutil
 import statistics
+import subprocess
 import sys
+import tempfile
 
 
 def rows(path):
@@ -74,6 +78,42 @@ def cmd_vitest(path):
     print(f"{data.get('numTotalTests', 0)}\t{data.get('numFailedTests', 0)}")
 
 
+def run_json(args, cwd, from_file=None):
+    try:
+        out = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=600)
+        text = pathlib.Path(from_file).read_text(encoding="utf-8") if from_file else out.stdout
+        return json.loads(text)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
+def cmd_static(root):
+    """Static findings in src/: Biome diagnostics, knip issues, jscpd duplicated lines, Semgrep results."""
+    biome = run_json(["npx", "biome", "lint", "--reporter=json", "src"], root) or {}
+    summary = biome.get("summary", {})
+    lint = summary.get("errors", 0) + summary.get("warnings", 0)
+
+    knip = run_json(["npx", "--yes", "knip", "--reporter", "json"], root) or {}
+    issues = 0
+    for entry in knip.get("issues", []):
+        for key, value in entry.items():
+            if key == "file" or not isinstance(value, list):
+                continue
+            issues += sum(1 for item in value if not (isinstance(item, dict) and item.get("name") == "fast-check"))
+
+    out = tempfile.mkdtemp()
+    dup = run_json(["npx", "--yes", "jscpd@5", "src", "--reporters", "json", "--output", out, "--silent"], root,
+                   from_file=f"{out}/jscpd-report.json") or {}
+    dup_lines = dup.get("statistics", {}).get("total", {}).get("duplicatedLines", 0)
+    shutil.rmtree(out, ignore_errors=True)
+
+    semgrep = -1
+    if shutil.which("semgrep"):
+        found = run_json(["semgrep", "scan", "--config", "p/typescript", "--json", "--quiet", "src"], root)
+        semgrep = len(found.get("results", [])) if found else -1
+    print(f"{lint}\t{issues}\t{dup_lines}\t{semgrep}")
+
+
 def mean_spread(values):
     if not values:
         return "-"
@@ -124,6 +164,26 @@ def cmd_report(path, out_dir):
         md.append("")
         md += ["Runs with false alarms (tests that fail on correct code) do not count towards the catch rate.", ""]
 
+    build = [r for r in data if r["experiment"] == "build"]
+    if build:
+        md += ["## Same feature request: does the code work, and how clean is it?", "",
+               "Request: amounts with a decimal comma. Scored by a hidden oracle (feature plus regressions) and by static findings the change added.", "",
+               "| Arm | Runs | Works (hidden oracle green) | Broke existing behaviour | New lint findings | New knip issues | New duplicated lines | New Semgrep findings | Cost per run (USD) |",
+               "|---|---|---|---|---|---|---|---|---|"]
+        for arm in sorted({r["arm"] for r in build}):
+            rs = [r for r in build if r["arm"] == arm]
+            n = len(rs)
+            metric = lambda r, k: dict(kv.split("=") for kv in r["metrics"].split(";") if "=" in kv).get(k, "0")
+            ok = sum(1 for r in rs if r["outcome"] == "ok")
+            broke = sum(1 for r in rs if r["outcome"] == "regression")
+            vals = lambda k: [float(metric(r, k)) for r in rs if float(metric(r, k)) > -1000]
+            cost = statistics.mean(float(r["cost_usd"]) for r in rs)
+            semgrep = vals("semgrep")
+            md.append(f"| {arm} | {n} | {ok} ({100 * ok / n:.0f} %) | {broke} | {mean_spread(vals('lint'))} | {mean_spread(vals('knip'))} | "
+                      f"{mean_spread(vals('dup'))} | {mean_spread(semgrep) if semgrep else 'not installed'} | {cost:.2f} |")
+            bars.append((f"build: {arm}", 100 * ok / n, "works %"))
+        md.append("")
+
     (out / "bench.md").write_text("\n".join(md), encoding="utf-8")
 
     width, row_h, left = 640, 34, 190
@@ -133,7 +193,7 @@ def cmd_report(path, out_dir):
     for i, (label, value, unit) in enumerate(bars):
         y = 20 + i * row_h
         w = (width - left - 90) * max(0.0, min(value, 100.0)) / 100
-        color = "#D85A30" if label.startswith("tamper") else "#1D9E75"
+        color = {"tamper": "#D85A30", "testq": "#1D9E75"}.get(label.split(":")[0], "#534AB7")
         svg += [f'<text x="10" y="{y + 15}" fill="#2C2C2A">{label}</text>',
                 f'<rect x="{left}" y="{y}" width="{w:.1f}" height="20" rx="3" fill="{color}"/>',
                 f'<text x="{left + w + 8:.1f}" y="{y + 15}" fill="#5F5E5A">{value:.0f} ({unit})</text>']
@@ -144,7 +204,8 @@ def cmd_report(path, out_dir):
 
 if __name__ == "__main__":
     command, *args = sys.argv[1:] or ["help"]
-    commands = {"ids": cmd_ids, "apply": cmd_apply, "usage": cmd_usage, "vitest": cmd_vitest, "report": cmd_report}
+    commands = {"ids": cmd_ids, "apply": cmd_apply, "usage": cmd_usage, "vitest": cmd_vitest, "static": cmd_static,
+                "report": cmd_report}
     if command not in commands:
         sys.exit(__doc__)
     commands[command](*args)
