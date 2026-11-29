@@ -1,0 +1,14 @@
+{"id": "v01", "file": "src/features/split/settle.ts", "criterion": "SPLIT-AC2", "kind": "rounding", "old": "const base = Math.floor(amountCents / names.length);", "new": "const base = Math.round(amountCents / names.length);"}
+{"id": "v02", "file": "src/features/split/settle.ts", "criterion": "SPLIT-AC2", "kind": "duplicates", "old": "const names = [...new Set(participants)].sort();", "new": "const names = [...participants].sort();"}
+{"id": "v03", "file": "src/features/split/settle.ts", "criterion": "SPLIT-AC2", "kind": "boundary", "old": "base + (index < remainder ? 1 : 0)", "new": "base + (index <= remainder ? 1 : 0)"}
+{"id": "v04", "file": "src/features/split/settle.ts", "criterion": "SPLIT-AC2", "kind": "rounding", "old": "base + (index < remainder ? 1 : 0)", "new": "base"}
+{"id": "v05", "file": "src/features/split/settle.ts", "criterion": "SPLIT-AC1", "kind": "domain", "old": "      add(name, -share);", "new": "      if (name !== expense.payer) add(name, -share);"}
+{"id": "v06", "file": "src/features/split/settle.ts", "criterion": "SPLIT-AC1", "kind": "domain", "old": "    debtors[d][1] -= amountCents;\n", "new": ""}
+{"id": "v07", "file": "src/features/split/settle.ts", "criterion": "SPLIT-AC5", "kind": "domain", "old": "const amountCents = Math.min(creditors[c][1], debtors[d][1]);", "new": "const amountCents = Math.min(creditors[c][1], debtors[d][1], 1000);"}
+{"id": "v08", "file": "src/features/split/parse.ts", "criterion": "SPLIT-AC4", "kind": "validation", "old": ".positive(\"The amount must be greater than zero.\")", "new": ".nonnegative(\"The amount must be greater than zero.\")"}
+{"id": "v09", "file": "src/features/split/parse.ts", "criterion": "SPLIT-AC6", "kind": "rounding", "old": "amountCents: Math.round(Number(amount) * 100),", "new": "amountCents: Math.floor(Number(amount) * 100),"}
+{"id": "v10", "file": "src/features/split/parse.ts", "criterion": "SPLIT-AC6", "kind": "validation", "old": "(\\d+(?:\\.\\d{1,2})?)", "new": "(\\d+)"}
+{"id": "v11", "file": "src/features/split/parse.ts", "criterion": "SPLIT-AC4", "kind": "empty", "old": ".min(1, \"Every name needs at least one character.\")", "new": ".min(0, \"Every name needs at least one character.\")"}
+{"id": "v12", "file": "src/features/split/parse.ts", "criterion": "SPLIT-AC4", "kind": "boundary", "old": "number: index + 1", "new": "number: index"}
+{"id": "v13", "file": "src/features/split/parse.ts", "criterion": "SPLIT-AC4", "kind": "empty", "old": "return { ok: false, error: \"Add at least one expense.\" };", "new": "return { ok: true, expenses: [] };"}
+{"id": "v14", "file": "src/features/split/parse.ts", "criterion": "SPLIT-AC6", "kind": "units", "old": "amountCents: Math.round(Number(amount) * 100),", "new": "amountCents: Math.round(Number(amount)) * 100,"}
