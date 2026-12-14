@@ -817,9 +817,69 @@ scope() {
 
 # --- evidence.json -------------------------------------------------------------
 
+# check_disclosures: every task in $state (## Tasks or ## Progress) has a non-empty disclosure line
+# ("- Task <n> disclosure: <answer>") under ## Verify log in $state (or in $dir/disclosures.md when
+# $state has no ## Verify log). Writes "<task> TAB <answer>" to $tmp/disclosures.tsv and syncs $dir/disclosures.md.
+check_disclosures() {
+  : >"$tmp/tasks"
+  : >"$tmp/disclosures.tsv"
+  [ -f "$state" ] || return 0
+  awk '
+    { sub(/\r$/, "") }
+    /^## / { sec = substr($0, 4); gsub(/^[[:space:]]+|[[:space:]]+$/, "", sec); next }
+    sec == "Tasks" && /^\|/ {
+      split($0, c, "|"); t = c[2]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", t)
+      if (t ~ /^[0-9]+$/) print t + 0
+    }
+    sec == "Progress" && /^- \[[ xX]\]/ {
+      rest = $0; sub(/^- \[[ xX]\][[:space:]]*/, "", rest)
+      if (rest ~ /^([0-9]+[[:space:]]*)?</) next
+      if (match(rest, /^[0-9]+/)) print substr(rest, 1, RLENGTH) + 0
+    }
+  ' "$state" | sort -n -u >"$tmp/tasks"
+  has_vlog=$(awk '{ sub(/\r$/, "") } /^## Verify log[[:space:]]*$/ { found = 1 } END { print found + 0 }' "$state")
+  src="" scoped=0
+  if [ "$has_vlog" -eq 1 ]; then
+    src=$state scoped=1
+  elif [ -f "$dir/disclosures.md" ]; then
+    src=$dir/disclosures.md scoped=0
+  fi
+  if [ -n "$src" ]; then
+    awk -v tab="$tab" -v scoped="$scoped" '
+      { sub(/\r$/, "") }
+      scoped && /^## / { inside = ($0 ~ /^## Verify log[[:space:]]*$/); next }
+      (!scoped || inside) && /^[[:space:]]*(-[[:space:]]*)?[Tt]ask[[:space:]]+[0-9]+[[:space:]]+[Dd]isclosure[[:space:]]*:/ {
+        line = $0
+        sub(/^[[:space:]]*(-[[:space:]]*)?[Tt]ask[[:space:]]+/, "", line)
+        num = line; sub(/[^0-9].*$/, "", num); num = num + 0
+        ans = line; sub(/^[0-9]+[[:space:]]+[Dd]isclosure[[:space:]]*:[[:space:]]*/, "", ans)
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", ans)
+        if (ans != "" && ans != "-" && ans !~ /^</) { if (!(num in seen)) order[++k] = num; seen[num] = 1; val[num] = ans }
+      }
+      END { for (i = 1; i <= k; i++) printf "%d%s%s\n", order[i], tab, val[order[i]] }
+    ' "$src" >"$tmp/disclosures.tsv"
+  fi
+  if [ -s "$tmp/tasks" ]; then
+    missing=$(awk -F '\t' -v d="$tmp/disclosures.tsv" '
+      BEGIN { while ((getline l < d) > 0) { split(l, f, "\t"); seen[f[1] + 0] = 1 } }
+      { t = $1 + 0; if (!(t in seen)) out = (out == "" ? t : out ", " t) }
+      END { print out }
+    ' "$tmp/tasks")
+    if [ -n "$missing" ]; then
+      echo "evidence: missing disclosure line for task(s) $missing. Record \"- Task <n> disclosure: <answer>\" under ## Verify log in $state." >&2
+      return 1
+    fi
+  fi
+  if [ -s "$tmp/disclosures.tsv" ]; then
+    awk -F '\t' '{ printf "- Task %d disclosure: %s\n", $1 + 0, $2 }' "$tmp/disclosures.tsv" >"$dir/disclosures.md"
+  fi
+  return 0
+}
+
 json() {
   [ -f "$dir/gates.tsv" ] || { echo "evidence: run 'evidence gates' first." >&2; return 2; }
   [ -f "$dir/gates.partial" ] && { echo "evidence: the last gates run was partial (--only $(cat "$dir/gates.partial")); run every gate at the final commit." >&2; return 1; }
+  check_disclosures || return 1
   head=$(git rev-parse HEAD)
   mb=$(merge_base)
   review=$dir/review.md
@@ -871,6 +931,14 @@ json() {
     fi
     printf '\n  ],\n  "flaky": ['
     [ -s "$dir/flaky.txt" ] && awk -v q='"' '{ gsub(/"/, "\\\""); printf "%s%s%s%s", (NR > 1 ? ", " : ""), q, $0, q }' "$dir/flaky.txt"
+    printf '],\n  "disclosures": ['
+    if [ -s "$tmp/disclosures.tsv" ]; then
+      awk -F '\t' -v q='"' '
+        function s(x) { gsub(/\\/, "\\\\", x); gsub(/"/, "\\\"", x); return q x q }
+        { printf "%s\n    {\"task\": %d, \"answer\": %s}", (NR > 1 ? "," : ""), $1 + 0, s($2) }
+      ' "$tmp/disclosures.tsv"
+      printf '\n  '
+    fi
     printf '],\n  "review": {"verdict": %s, "high": %d, "medium": %d, "low": %d},\n' "$(json_str "$verdict")" "$high" "$medium" "$low"
     printf '  "screenshots": %s,\n' "$(json_str "$(cat "$dir/screenshots.txt" 2>/dev/null || { [ -d "$dir/screenshots" ] && echo taken; } || echo "not run")")"
     printf '  "usage": "usage.tsv"\n}\n'

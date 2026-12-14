@@ -10,3 +10,5 @@ background: false
 Review the current branch. Base branch: $ARGUMENTS (if empty: the `Base:` line of `.work/<branch>.md`, else `main`).
 
 Follow your agent instructions: gather the diff, the spec and the rules, run the checks yourself, and return the report in your agent's format. You did not write this code; verify every claim.
+
+Flag any special-cased test as a high finding: source branches or literals that only exist to match a test's inputs or expected values.

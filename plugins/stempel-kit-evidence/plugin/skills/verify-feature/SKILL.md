@@ -13,6 +13,7 @@ Review finds problems in the code; verify proves the behaviour, with artefacts a
 ## 0. Preconditions
 
 - The last `/review-diff` round has no high findings. Copy its report to `.work/<branch>/evidence/review.md`.
+- Copy the task disclosure lines from `## Verify log` in `.work/<branch>.md` to `.work/<branch>/evidence/disclosures.md`. `.claude/bin/evidence json` refuses a pack where a task lacks a disclosure line.
 - Every task is committed. Then, when the feature's row in `specs/README.md` names this branch, set its status to `in-review` (a fix branch leaves the list alone), and commit it before the gates. If stempel-kit-improve is installed, run `.claude/bin/runs record` first (with `KIT_IMPROVE` on it writes `reports/runs/<branch>.tsv` for `/improve-kit`; off, it writes nothing) and commit the record with the status. Commit before the gates because the pack is valid only for the commit it was made on, so nothing may be committed after it. Any later commit, even a typo fix, makes it stale, and verify must run again.
 - The working tree is clean.
 - Read the spec the state file's title names, or its `## Criteria` for a fix, and the plan (`.work/<branch>.md`), including its test cases and its `Approved dependencies` line.
@@ -61,7 +62,7 @@ Then dispatch the `reviewer` (Agent tool, description `review screenshots`, `mod
 
 ## 5. Pack and push
 
-1. `.claude/bin/evidence json`. It refuses a dirty tree.
+1. `.claude/bin/evidence json`. It refuses a dirty tree and any pack where a task lacks a disclosure line.
 2. Show the user the gate table, the matrix summary, the data runs, the screenshots and the reviewer's verdict. Keep it short (`.claude/rules/output.md`).
 3. Run `.claude/bin/gate push`: with `ask`, ask before pushing; with `auto`, log it under Decisions to review. Then `.claude/bin/evidence push` (or `--pr <number>` once the PR exists). It pushes the pack to the `kit-evidence` branch under `<pr-N|branch>/<head sha>/` and leaves the current branch alone. CI's `evidence` job fails for a head commit without a pack.
 

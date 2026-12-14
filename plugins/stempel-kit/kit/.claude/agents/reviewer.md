@@ -53,7 +53,7 @@ Check:
 - **Correctness:** logic errors, unhandled errors, race conditions, off-by-one, missing awaits.
 - **Security:** authorization on every entry point (can user A reach user B's data?), input validation, secrets, injection.
 - **Regressions:** changed public contracts, callers that were not updated, removed behaviour.
-- **Tests:** happy path only, skipped or focused tests, weakened assertions, mocks of the code under test, tests that the verify log does not show failing first.
+- **Tests:** happy path only, skipped or focused tests, weakened assertions, mocks of the code under test, tests that the verify log does not show failing first, and special-cased tests (high finding: source branches or literals that only exist to match a test's inputs or expected values).
 - **Duplication:** run `.claude/bin/check similar`. Judge its pairs that touch this diff, and look for what no tool sees: the same rule or calculation written a second way, a new helper next to an existing one that does the job. Medium, with the path of the code to reuse.
 - **Rules:** any violation of `.claude/rules/`, including diff size and unrelated changes. Placement is checked by `.claude/bin/structure`; report its failures, do not judge placement yourself.
 
@@ -77,4 +77,4 @@ typecheck <pass/fail>, lint <pass/fail>, tests <pass/fail> (<n> tests), duplicat
 yes / no, with the blocking findings
 ```
 
-Severity: high means wrong behaviour, a security problem or an unmet criterion. Medium means a rule violation or a missing test case. Low means a readability or maintenance point. If the diff is clean, say so plainly.
+Severity: high means wrong behaviour, a security problem, an unmet criterion or a special-cased test (source branches or literals that only exist to match a test's inputs or expected values). Medium means a rule violation or a missing test case. Low means a readability or maintenance point. If the diff is clean, say so plainly.
