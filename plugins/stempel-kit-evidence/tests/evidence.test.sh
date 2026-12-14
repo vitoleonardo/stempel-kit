@@ -726,5 +726,69 @@ expect_code 0 "STACK-AC23: an approved size lifts the limit per layer" .claude/b
 mkdir -p vendor/ee && lines z 100 >vendor/ee/big.ts && g add -A && g commit -qm "task 2: vendor"
 expect_code 0 "STACK-AC31: protected paths stay out of a layer's size" .claude/bin/evidence gates --only size
 
+# --- task disclosures in evidence json (issue #66) ------------------------------
+
+git checkout -q main
+git checkout -qb disclosures-check
+printf 'export const total = 42;\n' >src/total.ts
+g commit -qam "change total for disclosures"
+cat >.work/disclosures-check.md <<'EOF'
+# Plan: Total (spec: specs/total.md)
+Base: main
+
+## Design
+- Approved dependencies: none
+
+## Tasks
+| # | Task | Files | Criteria | Test cases | Depends on | Tier | Group |
+|---|---|---|---|---|---|---|---|
+| 1 | first | src/total.ts | SHOP-AC1 | src/total.test.ts: shows total | - | standard | A |
+| 2 | second | src/total.ts | SHOP-AC1 | src/total.test.ts: empty cart | 1 | standard | A |
+
+## Progress
+- [x] 1 first
+- [x] 2 second
+
+## Verify log
+| Criterion | Test | Red seen | Green | Notes |
+|-----------|------|----------|-------|-------|
+| SHOP-AC1 | SHOP-AC1: shows the total | fail | pass | |
+EOF
+expect_code 0 "disclosures branch passes gates" .claude/bin/evidence gates
+expect_code 1 "evidence json fails when tasks lack disclosure lines" .claude/bin/evidence json
+expect_out "missing disclosure line for task(s) 1, 2" "missing tasks are named"
+
+printf '\n- Task 1 disclosure: none\n' >>.work/disclosures-check.md
+expect_code 1 "evidence json fails when one task still lacks a disclosure line" .claude/bin/evidence json
+expect_out "missing disclosure line for task(s) 2" "the remaining missing task is named"
+
+printf -- '- Task 2 disclosure: <answer>\n' >>.work/disclosures-check.md
+expect_code 1 "evidence json rejects a placeholder disclosure" .claude/bin/evidence json
+expect_out "missing disclosure line for task(s) 2" "placeholder counts as missing"
+
+sed -i 's/^- Task 2 disclosure:.*/- Task 2 disclosure: src\/total.ts:1 fallback/' .work/disclosures-check.md
+expect_code 0 "evidence json passes when every task has a disclosure line" .claude/bin/evidence json
+grep -q '^- Task 1 disclosure: none$' .work/disclosures-check/evidence/disclosures.md && ok || fail "disclosures.md records task 1"
+grep -q '^- Task 2 disclosure: src/total.ts:1 fallback$' .work/disclosures-check/evidence/disclosures.md && ok || fail "disclosures.md records task 2"
+if python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["disclosures"]==[{"task":1,"answer":"none"},{"task":2,"answer":"src/total.ts:1 fallback"}]' .work/disclosures-check/evidence/evidence.json; then ok; else fail "evidence.json disclosures: $(cat .work/disclosures-check/evidence/evidence.json)"; fi
+
+sed -i '/^- Task 2 disclosure:/d' .work/disclosures-check.md
+expect_code 1 "evidence json fails again when a disclosure is removed from the state file" .claude/bin/evidence json
+
+cat >.work/disclosures-check.md <<'EOF'
+# Plan: Total (spec: specs/total.md)
+Base: main
+
+## Tasks
+| # | Task | Files | Criteria | Test cases | Depends on | Tier | Group |
+|---|---|---|---|---|---|---|---|
+| 1 | first | src/total.ts | SHOP-AC1 | src/total.test.ts: shows total | - | standard | A |
+| 2 | second | src/total.ts | SHOP-AC1 | src/total.test.ts: empty cart | 1 | standard | A |
+EOF
+printf -- '- Task 1 disclosure: none\n' >.work/disclosures-check/evidence/disclosures.md
+expect_code 1 "evidence json rejects an incomplete disclosures.md when state has no Verify log" .claude/bin/evidence json
+printf -- '- Task 2 disclosure: none\n' >>.work/disclosures-check/evidence/disclosures.md
+expect_code 0 "evidence json accepts a complete disclosures.md when state has no Verify log" .claude/bin/evidence json
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

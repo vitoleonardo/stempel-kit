@@ -5,6 +5,7 @@
 - Test names start with the acceptance criterion they prove, for example `INVITE-AC3: rejects a duplicate email`. Every criterion in the spec has at least one test, or the plan says why it is checked another way.
 - Cover more than the happy path. For each criterion, test the cases the plan lists: invalid input, empty data, duplicates, missing permission, and the error path of every external call.
 - Never delete, skip, focus (`.skip`, `.only`, `@pytest.mark.skip`, `@Disabled`, ...) or weaken a test to make a run pass. If a test looks wrong, say so and ask.
+- Never special-case a test in source code: no hardcoded expected values, no branches on test inputs or test environment. If a test cannot pass honestly, stop and say so.
 - Mock at the boundaries (network, clock, randomness, file system), not the module under test or its internal helpers.
 - Do not use a snapshot as the only assertion for logic.
 - "Tests pass" means the runner executed more than zero tests and all of them passed. Report the count. A run that collected no tests is a failure.

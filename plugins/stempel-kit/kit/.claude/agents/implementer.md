@@ -25,6 +25,7 @@ If stempel-kit-evidence is installed, the task changes what a page shows and `KI
 
 Rules:
 
+- Never special-case a test in source code: no hardcoded expected values, no branches on test inputs or test environment. If a test cannot pass honestly, stop and say so.
 - Stay inside the task. If you must touch a file the plan does not list, keep the change minimal and report it.
 - If the spec is wrong, ambiguous or contradicts the code, stop and report it. Do not change the spec and do not guess.
 - If the same check fails twice after a fix attempt, stop and report what you tried.
