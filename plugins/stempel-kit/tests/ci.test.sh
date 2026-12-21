@@ -1,6 +1,6 @@
 #!/bin/sh
 # CI runs the core's tests always and an extension's tests when its folder changed, never a test that spends
-# tokens (CORE-AC23); agent-tests.yml runs those weekly and on request, within KIT_TEST_BUDGET_USD (CORE-AC24).
+# tokens (CORE-AC23); agent-tests.yml runs those on request only, within KIT_TEST_BUDGET_USD (CORE-AC24).
 # Run: sh plugins/stempel-kit/tests/ci.test.sh
 set -u
 
@@ -35,7 +35,7 @@ sh "$run" --extension nope >/dev/null 2>&1; same "$?" 2 "run.sh --extension with
 sh "$run" --what >/dev/null 2>&1; same "$?" 2 "run.sh with an unknown option is a usage error"
 
 agents=$root/.github/workflows/agent-tests.yml
-grep -q '^  schedule:' "$agents" && grep -Eq '^ +- cron: ' "$agents" && ok || fail "CORE-AC24: agent-tests.yml has a weekly schedule"
+! grep -q '^  schedule:' "$agents" && ok || fail "CORE-AC24: agent-tests.yml has no schedule; it runs on request only"
 grep -q '^  workflow_dispatch:' "$agents" && ok || fail "CORE-AC24: agent-tests.yml runs on workflow_dispatch"
 ! grep -Eq '^  (push|pull_request):' "$agents" && ok || fail "CORE-AC24: agent-tests.yml never runs on a push or a pull request"
 grep -q 'sh plugins/stempel-kit/tests/agent-tests.sh' "$agents" && grep -q 'KIT_TEST_BUDGET_USD' "$agents" && ok ||

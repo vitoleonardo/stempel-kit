@@ -1,17 +1,15 @@
 # The tests that spend tokens: every tests/*/run.sh of the core and the extensions, run by
 # plugins/stempel-kit/tests/agent-tests.sh until KIT_TEST_BUDGET_USD (a repository variable; 10 USD when unset)
-# is spent. Weekly and on request only; never on a push or a pull request (CORE-AC24).
+# is spent. On request only; never on a schedule, a push or a pull request (CORE-AC24).
 name: agent-tests
 
 on:
-  schedule:
-    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One run at a time: a workflow_dispatch during the weekly run would double the spend.
+# One run at a time: a second workflow_dispatch during a run would double the spend.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
