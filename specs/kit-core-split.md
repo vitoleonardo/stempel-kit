@@ -61,7 +61,7 @@ Extensions:
 Tests and CI:
 
 - **CORE-AC23**: Given the workflow `stempel-kit.yml`, when it runs, then it runs the core's tests and each extension's tests whose folder changed in the push, and no test that spends tokens.
-- **CORE-AC24**: Given the workflow `agent-tests.yml`, when it is read, then it runs on a weekly schedule and on `workflow_dispatch`, runs the tests under `tests/*/run.sh` that spend tokens, and stops after `KIT_TEST_BUDGET_USD`.
+- **CORE-AC24**: Given the workflow `agent-tests.yml`, when it is read, then it runs on `workflow_dispatch` only, runs the tests under `tests/*/run.sh` that spend tokens, and stops after `KIT_TEST_BUDGET_USD`.
 - **CORE-AC25**: Given the repository after the split, when `sh plugins/stempel-kit/tests/run.sh` runs, then every test passes.
 
 Docs:
